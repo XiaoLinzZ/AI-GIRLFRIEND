@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timmy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-pink: #ff85a2;
+            --secondary-pink: #fbb6ce;
+            --accent-purple: #b794f4;
+            --bg-gradient: #ffffff;
+            --wechat-bg: #ededed;
+            --wechat-border: #e0e0e0;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: #ffffff;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* 适配容器 */
+        .app-container {
+            width: 100%;
+            max-width: 430px;
+            height: 100vh;
+            background: #ffffff;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 40px rgba(0,0,0,0.05);
+        }
+
+        #custom-bg-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            background-size: cover;
+            background-position: center;
+            transition: opacity 0.5s ease, filter 0.5s ease;
+            pointer-events: none;
+            display: none;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+
+        /* 消息列表项 - 仿微信风格 */
+        .character-list-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            background: white;
+            cursor: pointer;
+            transition: background 0.1s;
+            position: relative;
+        }
+        .character-list-item img {
+            border-radius: 50% !important; /* 头像改为圆形 */
+        }
+        .character-list-item::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            left: 76px; /* 头像宽度 + 间距 */
+            height: 0.5px;
+            background: #f0f0f0;
+        }
+        .character-list-item:active {
+            background: #f2f2f2;
+        }
+        
+        /* 底部导航样式 - 仿截图风格 */
+        .bottom-nav {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 60px;
+            background: #f7f7f7;
+            border-top: 0.5px solid #dcdcdc;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 50; /* 降低 z-index，让全屏面板能覆盖它 */
+            padding-bottom: env(safe-area-inset-bottom);
+            transition: transform 0.2s ease;
+        }
+
+        /* 当有全屏面板打开时，隐藏底部导航 */
+        .has-panel .bottom-nav {
+            transform: translateY(100%);
+            pointer-events: none;
+        }
+
+        .bottom-nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            color: #2c2c2c;
+            font-size: 10px;
+            transition: all 0.2s;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            width: 25%;
+        }
+
+        .bottom-nav-item.active {
+            color: var(--primary-pink);
+        }
+
+        .bottom-nav-item i {
+            width: 24px;
+            height: 24px;
+        }
+        
+        /* 朋友圈样式 */
+        .moments-header {
+            position: relative;
+            height: 280px;
+            background: #333;
+            cursor: pointer;
+        }
+        .moments-header img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .moments-user-info {
+            position: absolute;
+            right: 16px;
+            bottom: -16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .moments-user-info span {
+            color: white;
+            font-weight: 500;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+            font-size: 16px;
+            margin-bottom: 24px;
+        }
+        .moments-user-info img {
+            width: 64px;
+            height: 64px;
+            border-radius: 8px;
+            background: white;
+        }
+
+        /* 模态框样式 */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 300;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 32px;
+        }
+        .modal-content {
+            background: white;
+            width: 100%;
+            max-width: 300px;
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        /* 全屏面板 */
+        .full-panel {
+            position: absolute;
+            inset: 0;
+            background: #ededed;
+            z-index: 200;
+            display: none;
+            flex-direction: column;
+        }
+
+        /* 聊天气泡优化 */
+        .chat-bubble-ai {
+            background: #ffffff;
+            border-radius: 6px;
+            padding: 8px 12px;
+            position: relative;
+            max-width: 85%;
+            font-size: 15px;
+            line-height: 1.5;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .chat-bubble-user {
+            background: #ffffff; /* 确保是白色 */
+            color: #1a202c;      /* 文本颜色 */
+            border-radius: 6px;
+            padding: 8px 12px;
+            position: relative;
+            max-width: 85%;
+            font-size: 15px;
+            line-height: 1.5;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .chat-bubble-user::after {
+            content: "";
+            position: absolute;
+            right: -8px;
+            top: 10px;
+            border-width: 4px;
+            border-style: solid;
+            border-color: transparent transparent transparent #ffffff; /* 气泡小尖角也改为白色 */
+        }
+        
+        /* 无气泡样式的特殊消息（位置、红包） */
+        .no-bubble {
+            background: transparent !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+        }
+        .no-bubble::after {
+            display: none !important;
+        }
+
+        .read-status {
+            font-size: 10px;
+            color: #999;
+            align-self: flex-end;
+            margin-bottom: 4px;
+        }
+        
+        #panel-chat img, #panel-editor img {
+            border-radius: 50% !important; /* 聊天和编辑界面的头像也改为圆形 */
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col p-0">
+    <div class="app-container">
+        <div id="custom-bg-layer"></div>
+
+        <!-- 登录/注册模态框 -->
+        <div id="modal-login" class="modal-overlay !flex" style="display: flex;">
+            <div class="modal-content animate-fade-in !max-w-[360px]">
+                <div class="text-center mb-6">
+                    <h3 id="login-title" class="text-2xl font-bold text-gray-800">欢迎回来</h3>
+                    <p id="login-desc" class="text-sm text-gray-400 mt-1">登录以同步您的伴侣信息</p>
+                </div>
+                
+                <!-- 切换标签 -->
+                <div class="flex border-b border-gray-100 mb-6">
+                    <button onclick="switchLoginMode('code')" id="btn-mode-code" class="flex-1 py-2 text-sm font-medium border-b-2 border-pink-500 text-pink-500 transition-all">验证码登录</button>
+                    <button onclick="switchLoginMode('pwd')" id="btn-mode-pwd" class="flex-1 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 transition-all">密码登录</button>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="space-y-2">
+                        <input type="text" id="login-id" placeholder="请输入手机号或邮箱" class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm focus:bg-white focus:border-pink-200 transition-all">
+                    </div>
+                    
+                    <!-- 验证码输入框 (默认显示) -->
+                    <div id="group-code" class="flex gap-2">
+                        <input type="text" id="login-code" placeholder="6位验证码" class="flex-1 p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm focus:bg-white focus:border-pink-200 transition-all">
+                        <button onclick="sendMockCode()" id="btn-send-code" class="px-3 bg-pink-50 text-pink-500 rounded-xl text-[10px] font-bold whitespace-nowrap">获取验证码</button>
+                    </div>
+
+                    <!-- 密码输入框 (默认隐藏) -->
+                    <div id="group-pwd" class="hidden">
+                        <input type="password" id="login-pwd" placeholder="请输入密码" class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm focus:bg-white focus:border-pink-200 transition-all">
+                    </div>
+
+                    <button onclick="handleAuthAction()" id="btn-auth-submit" class="w-full py-4 bg-gray-900 text-white rounded-xl text-sm font-bold shadow-lg active:scale-95 transition-transform">立即登录</button>
+                    
+                    <div class="flex justify-between items-center px-1">
+                        <button onclick="toggleRegister()" id="btn-toggle-reg" class="text-[10px] text-pink-500 font-medium">还没有账号？立即注册</button>
+                        <button class="text-[10px] text-gray-400">忘记密码？</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 flex flex-col relative p-0 overflow-hidden z-10">
+        
+        <!-- 角色大厅 -->
+        <section id="tab-home" class="flex-1 flex flex-col bg-white overflow-y-auto animate-fade-in no-scrollbar">
+            <header class="h-14 flex items-center justify-between border-b border-gray-100 sticky top-0 bg-white z-10 px-4">
+                <div class="w-8"></div>
+                <h2 class="text-lg font-medium text-gray-900">消息</h2>
+                <button onclick="addNewCharacter()" class="p-2 text-gray-600 hover:text-pink-500"><i data-lucide="plus" size="24"></i></button>
+            </header>
+            <div id="home-character-list" class="flex-1 flex flex-col">
+                <!-- 初始为空状态提示 -->
+                <div id="empty-hint" class="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-4 opacity-40">
+                    <i data-lucide="message-square-plus" size="64"></i>
+                    <p class="text-sm">点击右上角“+”<br>开启一段奇妙缘分吧</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 广场 -->
+        <section id="tab-square" class="hidden flex-1 flex flex-col bg-[#f7f7f7] overflow-y-auto animate-fade-in no-scrollbar">
+            <header class="h-14 flex items-center justify-center border-b border-gray-100 sticky top-0 bg-white z-10 px-4">
+                <h2 class="text-lg font-medium text-gray-900">发现广场</h2>
+            </header>
+            <div id="square-list" class="flex-1 p-4 grid grid-cols-2 gap-4">
+                <!-- 广场内容 -->
+            </div>
+        </section>
+
+        <!-- 朋友圈 -->
+        <section id="tab-moments" class="hidden flex-1 flex flex-col bg-white overflow-y-auto animate-fade-in no-scrollbar relative">
+            <button onclick="showPostMomentModal()" class="absolute top-4 right-4 z-20 p-2 bg-black/20 hover:bg-black/40 text-white rounded-full transition-all">
+                <i data-lucide="camera" size="20"></i>
+            </button>
+            <div id="moments-header" class="moments-header group" onclick="document.getElementById('moments-bg-upload').click()">
+                <img id="moments-bg-img" src="" alt="bg">
+                <div class="moments-user-info">
+                    <span id="moments-user-name">我</span>
+                    <img id="moments-user-avatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=User" alt="avatar">
+                </div>
+                <input type="file" id="moments-bg-upload" class="hidden" accept="image/*" onchange="handleMomentsBgUpload(this)">
+            </div>
+            <div id="moments-container" class="p-4 space-y-6 pb-24 mt-4"></div>
+        </section>
+
+        <!-- 发表朋友圈模态框 -->
+        <div id="modal-post-moment" class="modal-overlay" onclick="if(event.target===this) hidePostMomentModal()">
+            <div class="modal-content animate-fade-in !max-w-[360px]">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">发表动态</h3>
+                <div class="space-y-4">
+                    <textarea id="post-moment-text" rows="4" placeholder="这一刻的想法..." class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm resize-none"></textarea>
+                    <div class="relative w-24 h-24 bg-gray-100 rounded-xl flex items-center justify-center overflow-hidden border border-dashed border-gray-300 group cursor-pointer" onclick="document.getElementById('post-moment-img-upload').click()">
+                        <img id="post-moment-img-preview" src="" class="absolute inset-0 w-full h-full object-cover hidden">
+                        <i data-lucide="image-plus" class="text-gray-400 group-hover:text-pink-400"></i>
+                        <input type="file" id="post-moment-img-upload" class="hidden" accept="image/*" onchange="handlePostMomentImgUpload(this)">
+                    </div>
+                    <div class="flex gap-3">
+                        <button onclick="hidePostMomentModal()" class="flex-1 py-3 bg-gray-100 text-gray-500 rounded-xl text-sm font-bold">取消</button>
+                        <button onclick="confirmPostMoment()" class="flex-1 py-3 bg-gray-900 text-white rounded-xl text-sm font-bold shadow-sm">发表</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 登录/个人信息模态框 -->
+        <div id="modal-auth" class="modal-overlay" onclick="if(event.target===this) hideAuthModal()">
+            <div class="modal-content animate-fade-in !max-w-[360px]">
+                <h3 id="auth-modal-title" class="text-lg font-bold text-gray-800 mb-6">个人资料</h3>
+                <div class="space-y-5">
+                    <div class="flex flex-col items-center gap-2">
+                        <div class="relative group cursor-pointer" onclick="document.getElementById('user-avatar-upload').click()">
+                            <img id="user-avatar-preview" src="https://api.dicebear.com/7.x/avataaars/svg?seed=User" class="w-20 h-20 rounded-2xl object-cover border border-gray-100">
+                            <div class="absolute inset-0 bg-black/20 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <i data-lucide="camera" class="text-white" size="20"></i>
+                            </div>
+                        </div>
+                        <input type="file" id="user-avatar-upload" class="hidden" accept="image/*" onchange="handleUserAvatarUpload(this)">
+                    </div>
+                    <div class="space-y-3">
+                        <input type="text" id="user-nickname-input" placeholder="昵称" class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm">
+                        <input type="text" id="user-account-input" placeholder="账号" class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm">
+                    </div>
+                    <div class="flex gap-3">
+                        <button onclick="hideAuthModal()" class="flex-1 py-3 bg-gray-100 text-gray-500 rounded-xl text-sm font-bold">取消</button>
+                        <button onclick="confirmAuthUpdate()" class="flex-1 py-3 bg-gray-900 text-white rounded-xl text-sm font-bold shadow-sm">保存</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 消息详情输入模态框 (通用) -->
+        <div id="modal-msg-input" class="modal-overlay" onclick="if(event.target===this) hideMsgInputModal()">
+            <div class="modal-content animate-fade-in !max-w-[360px]">
+                <h3 id="msg-input-title" class="text-lg font-bold text-gray-800 mb-4">输入内容</h3>
+                <div id="msg-input-container" class="space-y-4">
+                    <!-- 动态生成输入框 -->
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button onclick="hideMsgInputModal()" class="flex-1 py-3 bg-gray-100 text-gray-500 rounded-xl text-sm font-bold">取消</button>
+                    <button id="msg-input-confirm" class="flex-1 py-3 bg-gray-900 text-white rounded-xl text-sm font-bold shadow-sm">确定</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 创建人设模态框 -->
+        <div id="modal-create-char" class="modal-overlay" onclick="if(event.target===this) hideCreateCharModal()">
+            <div class="modal-content animate-fade-in !max-w-[360px] max-h-[90vh] overflow-y-auto no-scrollbar">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">创建新伴侣</h3>
+                <div class="space-y-4">
+                    <div class="flex flex-col items-center gap-2">
+                        <div class="relative group cursor-pointer" onclick="document.getElementById('create-char-avatar-upload').click()">
+                            <img id="create-char-avatar-preview" src="https://api.dicebear.com/7.x/avataaars/svg?seed=new" class="w-16 h-16 rounded-lg object-cover border border-gray-100">
+                            <div class="absolute inset-0 bg-black/20 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <i data-lucide="camera" class="text-white" size="16"></i>
+                            </div>
+                        </div>
+                        <input type="file" id="create-char-avatar-upload" class="hidden" accept="image/*" onchange="handleCreateCharAvatarUpload(this)">
+                        <span class="text-[10px] text-gray-400">点击更换头像</span>
+                    </div>
+                    <input type="text" id="create-char-name" placeholder="伴侣昵称" class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm">
+                    <textarea id="create-char-bio" rows="3" placeholder="人设性格与背景故事..." class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm resize-none"></textarea>
+                    <textarea id="create-char-greeting" rows="2" placeholder="设置开场白 (对方第一句话)..." class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm resize-none"></textarea>
+                    
+                    <div class="flex items-center justify-between p-2 bg-gray-50 rounded-xl">
+                        <span class="text-sm text-gray-600">公开到发现广场</span>
+                        <input type="checkbox" id="create-char-is-public" class="accent-pink-500">
+                    </div>
+
+                    <div class="flex gap-3">
+                        <button onclick="hideCreateCharModal()" class="flex-1 py-3 bg-gray-100 text-gray-500 rounded-xl text-sm font-bold">取消</button>
+                        <button onclick="confirmCreateChar()" class="flex-1 py-3 bg-gray-900 text-white rounded-xl text-sm font-bold shadow-sm">立即创建</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 添加好友模态框 -->
+        <div id="modal-add-friend" class="modal-overlay" onclick="if(event.target===this) hideAddFriendModal()">
+            <div class="modal-content animate-fade-in !max-w-[360px]">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">添加好友</h3>
+                <div class="space-y-4">
+                    <input type="text" id="new-friend-name" placeholder="好友昵称" class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm">
+                    <textarea id="new-friend-bio" rows="3" placeholder="好友备注/简介..." class="w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm resize-none"></textarea>
+                    <div class="flex gap-3">
+                        <button onclick="hideAddFriendModal()" class="flex-1 py-3 bg-gray-100 text-gray-500 rounded-xl text-sm font-bold">取消</button>
+                        <button onclick="confirmAddFriend()" class="flex-1 py-3 bg-gray-900 text-white rounded-xl text-sm font-bold shadow-sm">确定添加</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 我的页面 -->
+        <section id="tab-settings" class="hidden flex-1 flex flex-col bg-white overflow-y-auto animate-fade-in no-scrollbar">
+            <header class="h-14 flex items-center justify-center border-b border-gray-100 sticky top-0 bg-white z-10">
+                <h2 class="text-lg font-medium text-gray-900">我的</h2>
+            </header>
+            <div class="p-6 space-y-4">
+                <!-- 个人资料卡片 -->
+                <div onclick="showAuthModal()" class="bg-white p-4 rounded-3xl border border-gray-100 shadow-sm flex items-center gap-4 cursor-pointer hover:bg-gray-50 transition-all">
+                    <img id="settings-user-avatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=User" class="w-16 h-16 rounded-2xl object-cover">
+                    <div class="flex-1">
+                        <h3 id="settings-user-name" class="font-bold text-gray-800 text-lg">点击登录</h3>
+                        <p id="settings-user-account" class="text-xs text-gray-400">设置手机号或邮箱</p>
+                    </div>
+                    <i data-lucide="chevron-right" class="text-gray-300"></i>
+                </div>
+
+                <div class="space-y-2">
+                    <button onclick="showAddFriendModal()" class="w-full p-4 bg-white border border-gray-100 rounded-2xl flex items-center justify-between shadow-sm hover:bg-gray-50 transition-colors">
+                        <div class="flex items-center gap-3 text-gray-700 font-medium">
+                            <i data-lucide="user-plus" class="text-pink-400"></i>
+                            <span>添加用户好友</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="text-gray-300"></i>
+                    </button>
+                    <button onclick="document.getElementById('panel-self-char').style.display='flex'" class="w-full p-4 bg-white border border-gray-100 rounded-2xl flex items-center justify-between shadow-sm hover:bg-gray-50 transition-colors">
+                        <div class="flex items-center gap-3 text-gray-700 font-medium">
+                            <i data-lucide="user-plus-2" class="text-pink-500"></i>
+                            <span>创建自设</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="text-gray-300"></i>
+                    </button>
+                    <button onclick="document.getElementById('panel-feedback').style.display='flex'" class="w-full p-4 bg-white border border-gray-100 rounded-2xl flex items-center justify-between shadow-sm hover:bg-gray-50 transition-colors">
+                        <div class="flex items-center gap-3 text-gray-700 font-medium">
+                            <i data-lucide="message-square-dashed" class="text-blue-400"></i>
+                            <span>问题反馈</span>
+                        </div>
+                        <i data-lucide="chevron-right" class="text-gray-300"></i>
+                    </button>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-2xl text-center">
+                    <p class="text-sm text-gray-500">Timmy V5.1</p>
+                    <p class="text-[10px] text-gray-400 mt-1">你的专属灵魂伴侣系统</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 聊天面板 -->
+        <div id="panel-chat" class="full-panel">
+            <div class="p-4 border-b border-gray-100 flex items-center justify-between bg-white">
+                <div class="flex items-center gap-3">
+                    <button onclick="closeChat()" class="p-2 text-gray-600"><i data-lucide="chevron-left"></i></button>
+                    <img id="current-char-avatar" src="" class="w-10 h-10 rounded-lg object-cover" alt="avatar">
+                    <h2 id="current-char-name" class="font-medium text-gray-800 text-base">加载中...</h2>
+                </div>
+                <button onclick="openEditor()" class="p-2 text-gray-400"><i data-lucide="more-horizontal"></i></button>
+            </div>
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar"></div>
+            <div class="p-4 bg-white border-t border-gray-100 flex flex-col gap-2">
+                <div class="flex items-end gap-3 w-full">
+                    <button onclick="togglePlusMenu()" class="p-3 text-gray-400 hover:text-gray-600 transition-colors">
+                        <i data-lucide="plus-circle" size="24"></i>
+                    </button>
+                    <textarea id="chat-input" rows="1" placeholder="发送消息..." 
+                        class="flex-1 p-3 bg-gray-50 border-none rounded-lg focus:ring-0 focus:outline-none focus:bg-white resize-none text-sm no-scrollbar transition-colors"
+                        oninput="autoResize(this)"></textarea>
+                    <button onclick="toggleEmojiMenu()" class="p-2 text-gray-400 hover:text-gray-600 transition-colors">
+                        <i data-lucide="smile" size="24"></i>
+                    </button>
+                    <button onclick="sendMessage()" class="w-10 h-10 bg-[#ff85a2] text-white rounded-full flex items-center justify-center hover:bg-pink-500 transition-all shadow-sm flex-shrink-0">
+                        <i data-lucide="send" class="text-white" size="18" style="transform: rotate(45deg) translate(-2px, 2px);"></i>
+                    </button>
+                </div>
+                <!-- 表情包面板 -->
+                <div id="emoji-menu" class="hidden grid grid-cols-8 gap-2 p-3 bg-gray-50 rounded-xl animate-fade-in border border-gray-100 max-h-40 overflow-y-auto no-scrollbar">
+                    <!-- 表情由 JS 动态生成 -->
+                </div>
+                <!-- 附加功能面板 -->
+                <div id="chat-plus-menu" class="hidden grid grid-cols-4 gap-4 p-4 animate-fade-in border-t border-gray-50">
+                    <button onclick="handleSendPhoto()" class="flex flex-col items-center gap-2">
+                        <div class="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-600 shadow-sm border border-gray-100">
+                            <i data-lucide="image" size="20"></i>
+                        </div>
+                        <span class="text-[10px] text-gray-500">照片</span>
+                        <input type="file" id="chat-photo-upload" class="hidden" accept="image/*" onchange="confirmSendPhoto(this)">
+                    </button>
+                    <button onclick="handleSendRedPacket()" class="flex flex-col items-center gap-2">
+                        <div class="w-12 h-12 bg-orange-50 rounded-2xl flex items-center justify-center text-orange-500 shadow-sm border border-orange-100">
+                            <i data-lucide="wallet" size="20"></i>
+                        </div>
+                        <span class="text-[10px] text-gray-500">红包</span>
+                    </button>
+                    <button onclick="handleSendLocation()" class="flex flex-col items-center gap-2">
+                        <div class="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-500 shadow-sm border border-blue-100">
+                            <i data-lucide="map-pin" size="20"></i>
+                        </div>
+                        <span class="text-[10px] text-gray-500">位置</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 角色编辑面板 -->
+        <div id="panel-editor" class="full-panel">
+            <header class="h-14 flex items-center justify-between border-b border-gray-100 px-4 sticky top-0 bg-white z-10">
+                <button onclick="closeEditor()" class="text-xs text-gray-500 font-bold">返回聊天</button>
+                <h2 class="text-lg font-bold text-gray-800">角色设置</h2>
+                <div class="w-8"></div>
+            </header>
+            <div class="p-6 space-y-6 overflow-y-auto no-scrollbar">
+                <div class="space-y-4">
+                    <div class="flex flex-col items-center gap-3">
+                        <img id="edit-avatar-preview" src="" class="w-20 h-20 rounded-full object-cover border border-gray-100">
+                        <button onclick="document.getElementById('avatar-upload').click()" class="text-[10px] text-gray-500 underline">更换头像</button>
+                        <input type="file" id="avatar-upload" class="hidden" accept="image/*" onchange="handleFileUpload(this, 'avatar')">
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <label class="text-xs text-gray-400 font-medium">基本信息</label>
+                        <input type="text" id="edit-name" placeholder="姓名" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none">
+                        <textarea id="edit-bio" rows="2" placeholder="人设背景" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none resize-none"></textarea>
+                        <textarea id="edit-greeting" rows="2" placeholder="开场白" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none resize-none"></textarea>
+                    </div>
+
+                    <div class="space-y-3">
+                        <label class="text-xs text-gray-400 font-medium">核心人设</label>
+                        <textarea id="edit-personality" rows="2" placeholder="性格特征" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none resize-none"></textarea>
+                        <textarea id="edit-style" rows="2" placeholder="说话风格" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none resize-none"></textarea>
+                        <textarea id="edit-memory" rows="2" placeholder="背景记忆" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none resize-none"></textarea>
+                        <textarea id="edit-phrases" rows="2" placeholder="常用口头禅" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none resize-none"></textarea>
+                    </div>
+
+                    <div class="space-y-3">
+                        <label class="text-xs text-gray-400 font-medium">隐私设置</label>
+                        <div class="flex items-center justify-between p-2 bg-white border border-gray-200 rounded-xl">
+                            <span class="text-sm text-gray-700">公开到发现广场</span>
+                            <input type="checkbox" id="edit-is-public" class="accent-pink-500">
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <label class="text-xs text-gray-400 font-medium">聊天背景设置</label>
+                        <div class="flex items-center justify-between p-2">
+                            <span class="text-sm text-gray-700">开启自定义背景</span>
+                            <input type="checkbox" id="edit-bg-enabled" class="accent-gray-900">
+                        </div>
+                        <input type="text" id="edit-bg-url" placeholder="背景图片 URL" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none">
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>模糊度</span>
+                                <span id="val-blur">0px</span>
+                            </div>
+                            <input type="range" id="edit-bg-blur" min="0" max="20" value="0" class="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-gray-900" oninput="document.getElementById('val-blur').innerText=this.value+'px'">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-sm p-2">
+                        <span class="text-gray-700 font-medium">置顶聊天</span>
+                        <input type="checkbox" id="edit-pinned" class="accent-gray-900">
+                    </div>
+                </div>
+                <button onclick="saveCurrentCharacter()" class="w-full py-3 bg-gray-900 text-white rounded-xl text-sm font-bold shadow-sm">保存修改</button>
+                <button onclick="deleteCurrentCharacter()" class="w-full py-3 text-red-500 text-xs font-bold">删除角色</button>
+            </div>
+        </div>
+
+        <!-- 创建自设面板 -->
+        <div id="panel-self-char" class="full-panel">
+            <header class="h-14 flex items-center justify-between border-b border-gray-100 px-4 sticky top-0 bg-white z-10">
+                <button onclick="document.getElementById('panel-self-char').style.display='none'" class="text-xs text-gray-500 font-bold">返回</button>
+                <h2 class="text-lg font-bold text-gray-800">创建自设</h2>
+                <button onclick="submitSelfChar()" class="text-xs text-gray-900 font-bold">创建</button>
+            </header>
+            <div class="p-6 space-y-4">
+                <input type="text" id="self-char-name" placeholder="人设名称" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none">
+                <textarea id="self-char-bio" rows="6" placeholder="人设详细描述..." class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none resize-none"></textarea>
+            </div>
+        </div>
+
+        <!-- 问题反馈面板 -->
+        <div id="panel-feedback" class="full-panel">
+            <header class="h-14 flex items-center justify-between border-b border-gray-100 px-4 sticky top-0 bg-white z-10">
+                <button onclick="document.getElementById('panel-feedback').style.display='none'" class="text-xs text-gray-500 font-bold">返回</button>
+                <h2 class="text-lg font-bold text-gray-800">问题反馈</h2>
+                <button onclick="submitFeedback()" class="text-xs text-gray-900 font-bold">提交</button>
+            </header>
+            <div class="p-6 space-y-4">
+                <textarea id="feedback-text" rows="6" placeholder="请描述您遇到的问题或建议..." class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm outline-none resize-none"></textarea>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部导航栏 -->
+    <nav class="bottom-nav">
+        <button onclick="switchTab('home')" id="nav-home" class="bottom-nav-item active">
+            <i data-lucide="message-circle-heart"></i>
+            <span>消息</span>
+        </button>
+        <button onclick="switchTab('square')" id="nav-square" class="bottom-nav-item">
+            <i data-lucide="layout-grid"></i>
+            <span>广场</span>
+        </button>
+        <button onclick="switchTab('moments')" id="nav-moments" class="bottom-nav-item">
+            <i data-lucide="star"></i>
+            <span>朋友圈</span>
+        </button>
+        <button onclick="switchTab('settings')" id="nav-settings" class="bottom-nav-item">
+            <i data-lucide="smile"></i>
+            <span>我的</span>
+        </button>
+    </nav>
+    </div>
+
+    <script>
+        function initIcons() { lucide.createIcons(); }
+
+        const state = {
+            activeTab: 'home',
+            user: {
+                nickname: '小仙女',
+                avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Lady&gender=female',
+                account: '',
+                momentsBg: ''
+            },
+            characters: [], 
+            currentCharacterId: null,
+            moments: [],
+            auth: {
+                mode: 'code', // 'code' or 'pwd'
+                isRegister: false,
+                mockCode: null,
+                users: {} // 存储账号密码 { account: password }
+            }
+        };
+
+        window.onload = () => {
+            const savedUsers = localStorage.getItem('dream_app_users');
+            if (savedUsers) state.auth.users = JSON.parse(savedUsers);
+            initIcons();
+        };
+
+        function switchLoginMode(mode) {
+            state.auth.mode = mode;
+            const isCode = mode === 'code';
+            document.getElementById('group-code').style.display = isCode ? 'flex' : 'none';
+            document.getElementById('group-pwd').style.display = isCode ? 'none' : 'block';
+            
+            document.getElementById('btn-mode-code').className = isCode ? 'flex-1 py-2 text-sm font-medium border-b-2 border-pink-500 text-pink-500 transition-all' : 'flex-1 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 transition-all';
+            document.getElementById('btn-mode-pwd').className = !isCode ? 'flex-1 py-2 text-sm font-medium border-b-2 border-pink-500 text-pink-500 transition-all' : 'flex-1 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 transition-all';
+        }
+
+        function toggleRegister() {
+            state.auth.isRegister = !state.auth.isRegister;
+            const isReg = state.auth.isRegister;
+            document.getElementById('login-title').innerText = isReg ? '注册账号' : '欢迎回来';
+            document.getElementById('login-desc').innerText = isReg ? '创建一个新账号开启缘分' : '登录以同步您的伴侣信息';
+            document.getElementById('btn-auth-submit').innerText = isReg ? '立即注册' : '立即登录';
+            document.getElementById('btn-toggle-reg').innerText = isReg ? '已有账号？立即登录' : '还没有账号？立即注册';
+            // 注册时强制显示密码框
+            if (isReg) {
+                switchLoginMode('pwd');
+                document.getElementById('btn-mode-code').style.display = 'none';
+            } else {
+                document.getElementById('btn-mode-code').style.display = 'block';
+                switchLoginMode('code');
+            }
+        }
+
+        function sendMockCode() {
+            const id = document.getElementById('login-id').value.trim();
+            if (!id) return alert('请输入手机号或邮箱');
+            state.auth.mockCode = Math.floor(100000 + Math.random() * 900000).toString();
+            alert(`【Timmy】您的验证码为：${state.auth.mockCode}，有效期5分钟。`);
+            
+            let count = 60;
+            const btn = document.getElementById('btn-send-code');
+            btn.disabled = true;
+            const timer = setInterval(() => {
+                count--;
+                btn.innerText = `${count}s`;
+                if (count <= 0) {
+                    clearInterval(timer);
+                    btn.innerText = '获取验证码';
+                    btn.disabled = false;
+                }
+            }, 1000);
+        }
+
+        function handleAuthAction() {
+            const account = document.getElementById('login-id').value.trim();
+            if (!account) return alert('请输入账号');
+
+            if (state.auth.isRegister) {
+                const pwd = document.getElementById('login-pwd').value.trim();
+                if (pwd.length < 6) return alert('密码至少6位');
+                state.auth.users[account] = pwd;
+                localStorage.setItem('dream_app_users', JSON.stringify(state.auth.users));
+                alert('注册成功，请登录！');
+                toggleRegister();
+                return;
+            }
+
+            if (state.auth.mode === 'code') {
+                const code = document.getElementById('login-code').value.trim();
+                if (!state.auth.mockCode || code !== state.auth.mockCode) return alert('验证码错误');
+            } else {
+                const pwd = document.getElementById('login-pwd').value.trim();
+                if (state.auth.users[account] !== pwd) return alert('账号或密码错误');
+            }
+
+            // 登录成功
+            state.user.account = account;
+            loadAllData(account);
+            document.getElementById('modal-login').style.setProperty('display', 'none', 'important');
+            document.getElementById('modal-login').classList.remove('!flex');
+            
+            updateUserProfileUI();
+            renderHomeHall();
+            renderMoments();
+            initIcons();
+        }
+
+        function saveAllData() { 
+            if (!state.user.account) return;
+            try {
+                const data = JSON.stringify({ 
+                    user: state.user,
+                    characters: state.characters, 
+                    currentCharacterId: state.currentCharacterId,
+                    moments: state.moments
+                });
+                localStorage.setItem(`dream_app_state_${state.user.account}`, data); 
+            } catch (e) {
+                console.error('Storage failed:', e);
+            }
+        }
+        function loadAllData(accountId) {
+            const saved = localStorage.getItem(`dream_app_state_${accountId}`);
+            if (saved) {
+                const data = JSON.parse(saved);
+                state.user = data.user || state.user;
+                state.characters = data.characters || [];
+                state.currentCharacterId = data.currentCharacterId;
+                state.moments = data.moments || [];
+            } else {
+                // 新账号不再初始化默认角色，留空以引导用户创建
+                state.characters = [];
+                saveAllData();
+            }
+        }
+
+        function updateUserProfileUI() {
+            const bgImg = document.getElementById('moments-bg-img');
+            if (state.user.momentsBg) {
+                bgImg.src = state.user.momentsBg;
+                bgImg.style.display = 'block';
+            } else {
+                bgImg.src = ''; 
+                bgImg.style.backgroundColor = '#333'; 
+            }
+            document.getElementById('moments-user-name').innerText = state.user.nickname;
+            document.getElementById('moments-user-avatar').src = state.user.avatar;
+            document.getElementById('settings-user-avatar').src = state.user.avatar;
+            document.getElementById('settings-user-name').innerText = state.user.nickname || '点击登录';
+            document.getElementById('settings-user-account').innerText = state.user.account || '设置账号';
+            document.getElementById('user-avatar-preview').src = state.user.avatar;
+            document.getElementById('user-nickname-input').value = state.user.nickname;
+            document.getElementById('user-account-input').value = state.user.account;
+        }
+
+        function showAuthModal() { document.getElementById('modal-auth').style.display = 'flex'; }
+        function hideAuthModal() { document.getElementById('modal-auth').style.display = 'none'; }
+        
+        function confirmAuthUpdate() {
+            const nickname = document.getElementById('user-nickname-input').value.trim();
+            const account = document.getElementById('user-account-input').value.trim();
+            if(!nickname) return alert('请输入昵称');
+            state.user.nickname = nickname;
+            state.user.account = account;
+            updateUserProfileUI();
+            saveAllData();
+            hideAuthModal();
+        }
+
+        function handleUserAvatarUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                state.user.avatar = e.target.result;
+                document.getElementById('user-avatar-preview').src = e.target.result;
+                updateUserProfileUI();
+                saveAllData();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function renderHomeHall() {
+            const list = document.getElementById('home-character-list');
+            const emptyHint = document.getElementById('empty-hint');
+            if (!list) return; // 容错处理
+            
+            list.innerHTML = '';
+            if (state.characters.length === 0) {
+                if (emptyHint) {
+                    list.appendChild(emptyHint);
+                    emptyHint.style.display = 'flex';
+                }
+            } else {
+                if (emptyHint) emptyHint.style.display = 'none';
+                const displayChars = [...state.characters].sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
+                displayChars.forEach(char => {
+                    const lastMsg = char.messages && char.messages.length > 0 
+                        ? char.messages[char.messages.length - 1].content 
+                        : (char.bio || '还没有消息');
+                    const item = document.createElement('div');
+                    item.className = `character-list-item ${char.isPinned ? 'bg-gray-50' : ''}`;
+                    item.onclick = () => enterChat(char.id);
+                    item.innerHTML = `
+                        <div class="relative mr-3 flex-shrink-0">
+                            <img src="${char.avatar}" class="w-12 h-12 rounded-lg object-cover">
+                            ${char.isPinned ? '<div class="absolute -top-1 -right-1 w-3 h-3 bg-pink-400 border-2 border-white rounded-full"></div>' : ''}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex justify-between items-center mb-0.5">
+                                <span class="font-medium text-gray-900 truncate pr-2">${char.name}</span>
+                                <span class="text-[10px] text-gray-400 flex-shrink-0">刚刚</span>
+                            </div>
+                            <p class="text-sm text-gray-500 truncate">${lastMsg}</p>
+                        </div>
+                    `;
+                    list.appendChild(item);
+                });
+            }
+            initIcons();
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+            document.querySelectorAll('.bottom-nav-item').forEach(n => n.classList.remove('active'));
+            const navBtn = document.getElementById(`nav-${tabId}`);
+            if(navBtn) navBtn.classList.add('active');
+            if(tabId === 'home') renderHomeHall();
+            if(tabId === 'square') renderSquare();
+            if(tabId === 'moments') renderMoments();
+        }
+
+        function addNewCharacter() { document.getElementById('modal-create-char').style.display = 'flex'; }
+        function hideCreateCharModal() { document.getElementById('modal-create-char').style.display = 'none'; }
+        
+        let createCharAvatarBase64 = '';
+        function handleCreateCharAvatarUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                createCharAvatarBase64 = e.target.result;
+                document.getElementById('create-char-avatar-preview').src = createCharAvatarBase64;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function confirmCreateChar() {
+            const nameInput = document.getElementById('create-char-name');
+            const bioInput = document.getElementById('create-char-bio');
+            const greetingInput = document.getElementById('create-char-greeting');
+            const isPublicInput = document.getElementById('create-char-is-public');
+            
+            const name = nameInput.value.trim();
+            const bio = bioInput.value.trim();
+            const greeting = greetingInput.value.trim() || `你好，我是${name}。很高兴认识你！`;
+            const isPublic = isPublicInput.checked;
+            
+            if (!name) return alert('请输入名称');
+            
+            const id = Date.now();
+            const avatar = createCharAvatarBase64 || `https://api.dicebear.com/7.x/avataaars/svg?seed=${id}&gender=male`;
+            const newChar = { 
+                id, 
+                type: 'ai', 
+                name, 
+                avatar, 
+                bio, 
+                greeting,
+                isPublic,
+                creator: state.user.nickname,
+                gender: '男',
+                memory: '', 
+                personality: '', 
+                style: '', 
+                phrases: '',
+                messages: [{ role: 'ai', content: greeting }], 
+                bgSettings: { enabled: false, url: '', blur: 0, opacity: 100 },
+                isPinned: false
+            };
+
+            state.characters.push(newChar);
+            
+            // 如果是公开的，保存到全局广场
+            if (isPublic) {
+                addToGlobalSquare(newChar);
+            }
+
+            renderHomeHall(); 
+            saveAllData();
+            hideCreateCharModal();
+            
+            // 清空
+            nameInput.value = '';
+            bioInput.value = '';
+            greetingInput.value = '';
+            isPublicInput.checked = false;
+            createCharAvatarBase64 = '';
+            
+            alert('新伴侣已创建！');
+        }
+
+        function addToGlobalSquare(char) {
+            const squareData = localStorage.getItem('dream_app_global_square');
+            let square = squareData ? JSON.parse(squareData) : [];
+            // 避免重复
+            if (!square.find(s => s.id === char.id)) {
+                square.push({
+                    id: char.id,
+                    name: char.name,
+                    avatar: char.avatar,
+                    bio: char.bio,
+                    greeting: char.greeting,
+                    creator: char.creator,
+                    personality: char.personality,
+                    style: char.style
+                });
+                localStorage.setItem('dream_app_global_square', JSON.stringify(square));
+            }
+        }
+
+        function renderSquare() {
+            const list = document.getElementById('square-list');
+            if (!list) return;
+            list.innerHTML = '';
+            
+            const squareData = localStorage.getItem('dream_app_global_square');
+            const square = squareData ? JSON.parse(squareData) : [];
+            
+            if (square.length === 0) {
+                list.innerHTML = '<div class="col-span-2 text-center text-gray-400 py-20 text-sm">广场空空如也，快去创建第一个人设吧</div>';
+                return;
+            }
+
+            square.forEach(char => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 flex flex-col animate-fade-in';
+                card.innerHTML = `
+                    <img src="${char.avatar}" class="w-full h-32 object-cover">
+                    <div class="p-3 flex-1 flex flex-col">
+                        <h4 class="font-bold text-gray-800 text-sm truncate">${char.name}</h4>
+                        <p class="text-[10px] text-gray-400 mt-1 line-clamp-2 flex-1">${char.bio || '暂无介绍'}</p>
+                        <div class="mt-3 flex items-center justify-between">
+                            <span class="text-[9px] text-pink-400 bg-pink-50 px-2 py-0.5 rounded-full">@${char.creator || '神秘人'}</span>
+                            <button onclick="addFromSquare(${char.id})" class="text-[10px] bg-gray-900 text-white px-3 py-1 rounded-lg active:scale-95 transition-all">聊聊看</button>
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function addFromSquare(charId) {
+            const squareData = localStorage.getItem('dream_app_global_square');
+            const square = squareData ? JSON.parse(squareData) : [];
+            const charTemplate = square.find(s => s.id === charId);
+            
+            if (!charTemplate) return;
+            if (state.characters.find(c => c.id === charId)) return alert('已经在你的列表里啦');
+
+            const newChar = {
+                ...charTemplate,
+                messages: [{ role: 'ai', content: charTemplate.greeting || '你好！' }],
+                bgSettings: { enabled: false, url: '', blur: 0, opacity: 100 },
+                isPinned: false
+            };
+            
+            state.characters.push(newChar);
+            saveAllData();
+            alert('已成功添加到消息列表！');
+            switchTab('home');
+        }
+
+        function enterChat(id) {
+            state.currentCharacterId = id;
+            const current = state.characters.find(c => c.id === id);
+            if(!current) return;
+            
+            // 切换到聊天模式，隐藏底部导航
+            document.querySelector('.app-container').classList.add('has-panel');
+            
+            document.getElementById('current-char-name').innerText = current.name;
+            document.getElementById('current-char-avatar').src = current.avatar;
+            const container = document.getElementById('chat-messages');
+            container.innerHTML = '';
+            if (!current.messages) current.messages = [];
+            current.messages.forEach(msg => appendMessageToUI(msg.role, msg.content, false));
+            document.getElementById('panel-chat').style.display = 'flex';
+            updateBackground(); // 应用背景设置
+            saveAllData();
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function closeChat() { 
+            document.getElementById('panel-chat').style.display = 'none';
+            // 返回列表模式，恢复底部导航
+            document.querySelector('.app-container').classList.remove('has-panel');
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if(!text) return;
+            appendMessageToUI('user', text, true);
+            input.value = ''; 
+            input.style.height = 'auto';
+            const aiReply = await getAIResponse(text);
+            appendMessageToUI('ai', aiReply, true);
+        }
+
+        function appendMessageToUI(role, content, save) {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = `flex ${role === 'user' ? 'justify-end' : 'items-start'} gap-3 mb-4`;
+            const current = state.characters.find(c => c.id === state.currentCharacterId);
+            
+            // 判断是否为特殊消息（位置或红包的 HTML 结构）
+            const isSpecial = content.includes('wallet') || content.includes('map-pin');
+            const bubbleClass = isSpecial ? 'no-bubble' : '';
+
+            if (role === 'user') {
+                div.innerHTML = `
+                    <span class="read-status">已读</span>
+                    <div class="chat-bubble-user ${bubbleClass}">${content}</div>
+                    <img src="${state.user.avatar}" class="w-10 h-10 rounded-lg object-cover">
+                `;
+            } else {
+                div.innerHTML = `
+                    <img src="${current.avatar}" class="w-10 h-10 rounded-lg object-cover">
+                    <div class="chat-bubble-ai ${bubbleClass}">${content}</div>
+                `;
+            }
+            container.appendChild(div); 
+            container.scrollTop = container.scrollHeight;
+            if (save) { 
+                current.messages.push({ role, content }); 
+                saveAllData(); 
+            }
+        }
+
+        async function getAIResponse(text) {
+            const current = state.characters.find(c => c.id === state.currentCharacterId);
+            try {
+                const res = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ message: text, character: current })
+                });
+                const data = await res.json();
+                return data.reply;
+            } catch (e) { return "连接失败"; }
+        }
+
+        function autoResize(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+        
+        function openEditor() {
+            const current = state.characters.find(c => c.id === state.currentCharacterId);
+            document.getElementById('edit-name').value = current.name;
+            document.getElementById('edit-avatar-preview').src = current.avatar;
+            document.getElementById('edit-bio').value = current.bio || '';
+            document.getElementById('edit-greeting').value = current.greeting || '';
+            document.getElementById('edit-personality').value = current.personality || '';
+            document.getElementById('edit-style').value = current.style || '';
+            document.getElementById('edit-memory').value = current.memory || '';
+            document.getElementById('edit-phrases').value = current.phrases || '';
+            document.getElementById('edit-pinned').checked = current.isPinned || false;
+            document.getElementById('edit-is-public').checked = current.isPublic || false;
+            
+            // 背景设置
+            const bg = current.bgSettings || { enabled: false, url: '', blur: 0, opacity: 100 };
+            document.getElementById('edit-bg-enabled').checked = bg.enabled;
+            document.getElementById('edit-bg-url').value = bg.url;
+            document.getElementById('edit-bg-blur').value = bg.blur;
+            document.getElementById('val-blur').innerText = bg.blur + 'px';
+            
+            document.getElementById('panel-editor').style.display = 'flex';
+            // 确保编辑面板打开时也隐藏底部导航
+            document.querySelector('.app-container').classList.add('has-panel');
+        }
+        function closeEditor() { 
+            document.getElementById('panel-editor').style.display = 'none'; 
+        }
+        function saveCurrentCharacter() {
+            const current = state.characters.find(c => c.id === state.currentCharacterId);
+            current.name = document.getElementById('edit-name').value;
+            current.bio = document.getElementById('edit-bio').value;
+            current.greeting = document.getElementById('edit-greeting').value;
+            current.personality = document.getElementById('edit-personality').value;
+            current.style = document.getElementById('edit-style').value;
+            current.memory = document.getElementById('edit-memory').value;
+            current.phrases = document.getElementById('edit-phrases').value;
+            current.isPinned = document.getElementById('edit-pinned').checked;
+            current.isPublic = document.getElementById('edit-is-public').checked;
+            
+            // 如果是公开的，更新全局广场
+            if (current.isPublic) {
+                addToGlobalSquare(current);
+            } else {
+                removeFromGlobalSquare(current.id);
+            }
+
+            // 保存背景设置
+            current.bgSettings = {
+                enabled: document.getElementById('edit-bg-enabled').checked,
+                url: document.getElementById('edit-bg-url').value,
+                blur: parseInt(document.getElementById('edit-bg-blur').value),
+                opacity: 100
+            };
+            
+            updateBackground();
+            renderHomeHall(); 
+            saveAllData(); 
+            closeEditor();
+        }
+
+        function removeFromGlobalSquare(id) {
+            const squareData = localStorage.getItem('dream_app_global_square');
+            if (!squareData) return;
+            let square = JSON.parse(squareData);
+            square = square.filter(s => s.id !== id);
+            localStorage.setItem('dream_app_global_square', JSON.stringify(square));
+        }
+
+        function updateBackground() {
+            const current = state.characters.find(c => c.id === state.currentCharacterId);
+            const layer = document.getElementById('custom-bg-layer');
+            const container = document.querySelector('.app-container');
+            
+            if (current && current.bgSettings && current.bgSettings.enabled && current.bgSettings.url) {
+                layer.style.backgroundImage = `url(${current.bgSettings.url})`;
+                layer.style.filter = `blur(${current.bgSettings.bgBlur || current.bgSettings.blur}px)`;
+                layer.style.opacity = (current.bgSettings.opacity || 100) / 100;
+                layer.style.display = 'block';
+                container.classList.add('has-custom-bg');
+            } else {
+                layer.style.display = 'none';
+                container.classList.remove('has-custom-bg');
+            }
+        }
+
+        // 处理文件上传 (头像等)
+        function handleFileUpload(input, type) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                if (type === 'avatar') {
+                    document.getElementById('edit-avatar-preview').src = e.target.result;
+                    const current = state.characters.find(c => c.id === state.currentCharacterId);
+                    current.avatar = e.target.result;
+                    saveAllData();
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 添加好友相关
+        function showAddFriendModal() { document.getElementById('modal-add-friend').style.display = 'flex'; }
+        function hideAddFriendModal() { document.getElementById('modal-add-friend').style.display = 'none'; }
+        function confirmAddFriend() {
+            const name = document.getElementById('new-friend-name').value.trim();
+            const bio = document.getElementById('new-friend-bio').value.trim();
+            if (!name) return alert('请输入名称');
+            const id = Date.now();
+            state.characters.push({ 
+                id, type: 'user', name, avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${id}`, 
+                bio, messages: [], isPinned: false
+            });
+            renderHomeHall(); renderContacts(); saveAllData(); hideAddFriendModal();
+            alert('好友已添加！');
+        }
+
+        // 朋友圈相关
+        function showPostMomentModal() { document.getElementById('modal-post-moment').style.display = 'flex'; }
+        function hidePostMomentModal() { document.getElementById('modal-post-moment').style.display = 'none'; }
+        let postMomentImgBase64 = '';
+        function handlePostMomentImgUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                postMomentImgBase64 = e.target.result;
+                const preview = document.getElementById('post-moment-img-preview');
+                preview.src = e.target.result;
+                preview.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+        async function confirmPostMoment() {
+            const text = document.getElementById('post-moment-text').value.trim();
+            if (!text && !postMomentImgBase64) return alert('请输入内容或上传图片');
+            
+            const newMoment = {
+                id: Date.now(),
+                author: state.user.nickname,
+                avatar: state.user.avatar,
+                text,
+                image: postMomentImgBase64,
+                time: '刚刚',
+                likes: [],
+                comments: []
+            };
+            
+            state.moments.unshift(newMoment);
+            renderMoments(); 
+            saveAllData(); 
+            hidePostMomentModal();
+            
+            // 清空输入
+            document.getElementById('post-moment-text').value = '';
+            document.getElementById('post-moment-img-preview').classList.add('hidden');
+            postMomentImgBase64 = '';
+
+            // AI 自动互动逻辑
+            setTimeout(async () => {
+                const currentAI = state.characters.find(c => c.id === 1) || state.characters[0];
+                if (!currentAI) return;
+
+                // 1. 点赞
+                newMoment.likes.push(currentAI.name);
+                renderMoments();
+                saveAllData();
+
+                // 2. 评论
+                try {
+                    const prompt = `用户刚刚发了一条朋友圈内容：“${text}”${postMomentImgBase64 ? '（附带了一张照片）' : ''}。
+                    作为她的男朋友 ${currentAI.name}，请给这条朋友圈写一条简短、甜蜜且自然的评论。不要超过20个字。`;
+                    const res = await fetch("/api/chat", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ message: prompt, character: currentAI })
+                    });
+                    const data = await res.json();
+                    if (data.reply) {
+                        newMoment.comments.push({
+                            author: currentAI.name,
+                            text: data.reply
+                        });
+                        renderMoments();
+                        saveAllData();
+                    }
+                } catch (e) {
+                    console.error('AI comment failed:', e);
+                }
+            }, 2000); // 2秒后互动，模拟真人感
+        }
+        function handleMomentsBgUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                state.user.momentsBg = e.target.result;
+                updateUserProfileUI();
+                saveAllData();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function submitSelfChar() {
+            const name = document.getElementById('self-char-name').value.trim();
+            const bio = document.getElementById('self-char-bio').value.trim();
+            if (!name) return alert('请输入名称');
+            const id = Date.now();
+            const newChar = { 
+                id, type: 'ai', name, avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${id}&gender=male`, 
+                bio, memory: '', personality: '', style: '', phrases: '',
+                greeting: '你好！',
+                isPublic: false,
+                messages: [{ role: 'ai', content: `你好，我是${name}。很高兴认识你！` }], 
+                isPinned: false
+            };
+            state.characters.push(newChar);
+            renderHomeHall(); saveAllData();
+            document.getElementById('panel-self-char').style.display = 'none';
+            alert('自设角色已创建！');
+        }
+
+        function submitFeedback() {
+            const text = document.getElementById('feedback-text').value.trim();
+            if (!text) return alert('请输入反馈内容');
+            alert('感谢您的反馈，我们会尽快处理！');
+            document.getElementById('feedback-text').value = '';
+            document.getElementById('panel-feedback').style.display = 'none';
+        }
+        function deleteCurrentCharacter() {
+            if (confirm('确定删除？')) {
+                removeFromGlobalSquare(state.currentCharacterId); // 尝试从广场移除
+                state.characters = state.characters.filter(c => c.id !== state.currentCharacterId);
+                saveAllData(); closeEditor(); closeChat(); renderHomeHall();
+            }
+        }
+
+        function submitFeedback() {
+            const text = document.getElementById('feedback-text').value.trim();
+            if (!text) return alert('请输入反馈内容');
+            alert('感谢您的反馈，我们会尽快处理！');
+            document.getElementById('feedback-text').value = '';
+            document.getElementById('panel-feedback').style.display = 'none';
+        }
+
+        function renderMoments() {
+            const container = document.getElementById('moments-container');
+            container.innerHTML = '';
+            if (state.moments.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-400 py-20 text-sm">暂无朋友圈动态</div>';
+                return;
+            }
+            state.moments.forEach(m => {
+                const card = document.createElement('div');
+                card.className = 'bg-white p-4 rounded-xl shadow-sm border border-gray-50 animate-fade-in';
+                card.innerHTML = `
+                    <div class="flex gap-3">
+                        <img src="${m.avatar}" class="w-10 h-10 rounded-lg object-cover">
+                        <div class="flex-1">
+                            <h4 class="font-bold text-gray-800 text-sm">${m.author}</h4>
+                            <p class="text-sm text-gray-700 mt-1 leading-relaxed">${m.text}</p>
+                            ${m.image ? `<img src="${m.image}" class="mt-3 rounded-lg max-h-60 w-auto object-cover border border-gray-100">` : ''}
+                            <div class="mt-3 flex items-center justify-between">
+                                <span class="text-[10px] text-gray-400">${m.time}</span>
+                                <div class="flex gap-4">
+                                    <button class="text-gray-400 hover:text-pink-400 transition-colors flex items-center gap-1">
+                                        <i data-lucide="heart" size="14" class="${m.likes.length > 0 ? 'fill-pink-400 text-pink-400' : ''}"></i>
+                                        ${m.likes.length > 0 ? `<span class="text-[10px]">${m.likes.length}</span>` : ''}
+                                    </button>
+                                    <button class="text-gray-400 hover:text-blue-400 transition-colors"><i data-lucide="message-square" size="14"></i></button>
+                                </div>
+                            </div>
+                            <!-- 互动展示 -->
+                            ${(m.likes.length > 0 || m.comments.length > 0) ? `
+                                <div class="mt-3 bg-gray-50 rounded-lg p-2 text-[11px] space-y-2">
+                                    ${m.likes.length > 0 ? `
+                                        <div class="flex items-center gap-2 text-pink-500 font-medium">
+                                            <i data-lucide="heart" size="10" class="fill-pink-500"></i>
+                                            <span>${m.likes.join('、')}</span>
+                                        </div>
+                                    ` : ''}
+                                    ${m.comments.length > 0 ? `
+                                        <div class="space-y-1 pt-1 border-t border-gray-100">
+                                            ${m.comments.map(c => `
+                                                <div><span class="text-blue-600 font-medium">${c.author}：</span><span class="text-gray-600">${c.text}</span></div>
+                                            `).join('')}
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            initIcons();
+        }
+
+        // 聊天附加功能
+        function togglePlusMenu() {
+            const menu = document.getElementById('chat-plus-menu');
+            document.getElementById('emoji-menu').classList.add('hidden'); // 互斥
+            menu.classList.toggle('hidden');
+        }
+
+        const commonEmojis = ['😊', '😂', '🥰', '😍', '🤔', '😎', '😭', '😱', '🙄', '😴', '😋', '🥳', '🥺', '😡', '👍', '❤️', '✨', '🌹', '🎉', '🔥', '👀', '👋', '🙏', '💯'];
+
+        function toggleEmojiMenu() {
+            const menu = document.getElementById('emoji-menu');
+            document.getElementById('chat-plus-menu').classList.add('hidden'); // 互斥
+            
+            if (menu.classList.contains('hidden')) {
+                menu.innerHTML = commonEmojis.map(emoji => `
+                    <button onclick="addEmoji('${emoji}')" class="text-xl p-1 hover:bg-white rounded transition-colors">${emoji}</button>
+                `).join('');
+                menu.classList.remove('hidden');
+            } else {
+                menu.classList.add('hidden');
+            }
+        }
+
+        function addEmoji(emoji) {
+            const input = document.getElementById('chat-input');
+            input.value += emoji;
+            input.focus();
+            autoResize(input);
+        }
+
+        function showMsgInputModal(title, fields, onConfirm) {
+            document.getElementById('msg-input-title').innerText = title;
+            const container = document.getElementById('msg-input-container');
+            container.innerHTML = '';
+            
+            fields.forEach(f => {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.id = `input-field-${f.key}`;
+                input.placeholder = f.placeholder;
+                input.className = 'w-full p-3 bg-gray-50 border border-gray-100 rounded-xl outline-none text-sm';
+                container.appendChild(input);
+            });
+
+            const confirmBtn = document.getElementById('msg-input-confirm');
+            confirmBtn.onclick = () => {
+                const results = {};
+                fields.forEach(f => {
+                    results[f.key] = document.getElementById(`input-field-${f.key}`).value.trim();
+                });
+                onConfirm(results);
+                hideMsgInputModal();
+            };
+
+            document.getElementById('modal-msg-input').style.display = 'flex';
+        }
+
+        function hideMsgInputModal() {
+            document.getElementById('modal-msg-input').style.display = 'none';
+        }
+
+        function handleSendPhoto() {
+            document.getElementById('chat-photo-upload').click();
+        }
+
+        function confirmSendPhoto(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const imgHtml = `<img src="${e.target.result}" class="max-w-full rounded-lg mt-1 shadow-sm">`;
+                appendMessageToUI('user', imgHtml, true);
+                togglePlusMenu();
+                
+                // 触发 AI 回复
+                const aiReply = await getAIResponse(`[发送了一张照片]`);
+                appendMessageToUI('ai', aiReply, true);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function handleSendRedPacket() {
+            showMsgInputModal('发红包', [{key: 'amount', placeholder: '请输入红包金额 (元)'}], async (data) => {
+                const amount = data.amount || '8.88';
+                const html = `<div class="bg-orange-400 text-white p-3 rounded-xl flex items-center gap-3 shadow-sm min-w-[180px]">
+                    <i data-lucide="wallet" size="24" class="text-white"></i>
+                    <div>
+                        <div class="font-bold text-sm">恭喜发财，大吉大利</div>
+                        <div class="text-[10px] opacity-80">¥${amount}</div>
+                    </div>
+                </div>`;
+                appendMessageToUI('user', html, true); 
+                togglePlusMenu();
+                initIcons();
+                
+                // 触发 AI 回复
+                const aiReply = await getAIResponse(`[发了一个红包: ¥${amount}]`);
+                appendMessageToUI('ai', aiReply, true);
+            });
+        }
+
+        function handleSendLocation() {
+            showMsgInputModal('发送位置', [
+                {key: 'name', placeholder: '地点名称 (必填)'},
+                {key: 'address', placeholder: '详细地址 (选填)'}
+            ], async (data) => {
+                const name = data.name;
+                const address = data.address;
+                if (!name) return alert('请输入地点名称');
+
+                const html = `<div class="bg-white border border-gray-100 p-3 rounded-xl flex items-center gap-3 shadow-sm min-w-[200px]">
+                    <div class="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center text-blue-500">
+                        <i data-lucide="map-pin"></i>
+                    </div>
+                    <div class="flex-1 overflow-hidden">
+                        <div class="font-bold text-sm truncate text-gray-800">${name}</div>
+                        ${address ? `<div class="text-[10px] text-gray-400 truncate mt-0.5">${address}</div>` : ''}
+                    </div>
+                </div>`;
+                appendMessageToUI('user', html, true);
+                togglePlusMenu();
+                initIcons();
+
+                // 触发 AI 回复
+                const aiReply = await getAIResponse(`[发送了位置: ${name}${address ? ' - ' + address : ''}]`);
+                appendMessageToUI('ai', aiReply, true);
+            });
+        }
+    </script>
+</body>
+</html>
